@@ -1,172 +1,67 @@
 # SMS4Jawaly Python SDK
 
-## 🇬🇧 English
+مكتبة فورجوالي لإرسال الرسائل النصية والاستعلام عن الرصيد وأسماء المرسلين من تطبيقات Python.
 
-Python library for sending SMS messages through the 4jawaly SMS Gateway with support for parallel sending and batch processing.
+## التثبيت من GitHub
 
-### Features
-- Parallel SMS sending with automatic batch processing
-- Support for large number of recipients (automatically split into chunks)
-- Comprehensive error handling and reporting
-- Balance checking and sender names management
-
-### Installation
-```bash
-pip install sms4jawaly-py
+```sh
+git clone https://github.com/4jawaly-api/sms4jawaly-py.git
+cd sms4jawaly-py
+python -m pip install .
 ```
 
-### Usage
+اسم الحزمة عند الاستيراد هو `sms4jawaly_py`. اضبط متغيرات البيئة التالية على الخادم. يعرض ملف [.env.example](.env.example) أسماء المتغيرات بقيم تجريبية.
+
+| Variable | الاستخدام |
+| --- | --- |
+| `SMS4JAWALY_API_KEY` | مفتاح التطبيق |
+| `SMS4JAWALY_API_SECRET` | سرّ التطبيق |
+| `SMS4JAWALY_SENDER` | اسم المرسل المعتمد، ويمكن تمريره عند الإرسال |
+
+## قراءة بيانات الحساب
+
 ```python
 from sms4jawaly_py import SMS4JawalyClient
 
-# Initialize client
-client = SMS4JawalyClient(
-    api_key='your_api_key',
-    api_secret='your_api_secret'
-)
-
-# Send to multiple numbers (automatically handled in parallel)
-numbers = ['966500000000', '966500000001']
-result = client.send_sms(
-    message='Test message from 4jawaly!',
-    numbers=numbers,
-    sender='YOUR_SENDER_NAME'
-)
-
-# Check results
-print(f'Success: {result["total_success"]} messages')
-print(f'Failed: {result["total_failed"]} messages')
-if result["job_ids"]:
-    print(f'Job IDs: {result["job_ids"]}')
-if result["errors"]:
-    print(f'Errors: {result["errors"]}')
-
-# Check balance
-balance = client.get_balance()
-print(f'Current balance: {balance}')
-
-# Get sender names
-senders = client.get_senders()
-print(f'Approved senders: {senders}')
+client = SMS4JawalyClient()
+print(client.get_balance().total_balance)
+for sender in client.get_sender_names().items:
+    print(sender.sender_name)
 ```
 
-## 🇸🇦 عربي
+## إرسال رسالة
 
-مكتبة Python لإرسال الرسائل النصية القصيرة عبر بوابة 4jawaly للرسائل مع دعم الإرسال المتوازي ومعالجة الدفعات.
+استدعاء الدالة التالية يرسل رسالة فعلية وقد يخصم من رصيدك. مرّر الأرقام كسلاسل نصية بصيغة دولية. تحقّق من حالة الطلب قبل إعادة المحاولة عند انقطاع الاتصال.
 
-### المميزات
-- إرسال الرسائل بشكل متوازٍ مع معالجة تلقائية للدفعات
-- دعم لعدد كبير من المستلمين (تقسيم تلقائي إلى مجموعات)
-- معالجة شاملة للأخطاء وإعداد التقارير
-- التحقق من الرصيد وإدارة أسماء المرسلين
-
-### التثبيت
-```bash
-pip install sms4jawaly-py
-```
-
-### الاستخدام
 ```python
 from sms4jawaly_py import SMS4JawalyClient
 
-# تهيئة العميل
-client = SMS4JawalyClient(
-    api_key='your_api_key',
-    api_secret='your_api_secret'
-)
 
-# إرسال لعدة أرقام (معالجة متوازية تلقائياً)
-numbers = ['966500000000', '966500000001']
-result = client.send_sms(
-    message='رسالة تجريبية من 4jawaly!',
-    numbers=numbers,
-    sender='YOUR_SENDER_NAME'
-)
-
-# التحقق من النتائج
-print(f'نجاح: {result["total_success"]} رسالة')
-print(f'فشل: {result["total_failed"]} رسالة')
-if result["job_ids"]:
-    print(f'معرفات المهام: {result["job_ids"]}')
-if result["errors"]:
-    print(f'الأخطاء: {result["errors"]}')
+def send_message(numbers, text, sender):
+    client = SMS4JawalyClient()
+    result = client.send_sms(numbers=numbers, message=text, sender=sender)
+    return result.job_id, result.total_success, result.total_failed
 ```
 
-## 🇫🇷 Français
+تشير `total_success` إلى عدد الأرقام المقبولة للمعالجة. لمراجعة الرفض الجزئي استخدم `result.messages[0].error_numbers`. احتفظ بمعرّف الطلب لمتابعة التسليم. للأمثلة التي تقسّم الأرقام على عدة طلبات متوازية، راجع [أمثلة الإرسال الجماعي](https://github.com/4jawaly-api/4jawaly.com_bulk_sms/tree/main/python).
 
-Bibliothèque Python pour l'envoi de SMS via la passerelle 4jawaly avec support pour l'envoi parallèle et le traitement par lots.
+## English
 
-### Caractéristiques
-- Envoi parallèle de SMS avec traitement automatique par lots
-- Support pour un grand nombre de destinataires (division automatique en lots)
-- Gestion complète des erreurs et rapports
-- Vérification du solde et gestion des noms d'expéditeur
+Install this checkout with `python -m pip install .`. Configure the environment variables above. Use `get_balance()` and `get_sender_names()` for read-only checks. Pass a list of strings to `send_sms()` or call `send_single_sms(number, message)` with a configured sender. Each call submits a paid request. Check the result object for partial rejection. A job ID indicates acceptance for processing.
 
-### Installation
-```bash
-pip install sms4jawaly-py
+## Français
+
+Installez ce dépôt avec `python -m pip install .` puis configurez les variables ci-dessus. Consultez le solde et les expéditeurs avant tout envoi. La méthode `send_sms()` accepte une liste de numéros au format texte. Conservez `job_id` et vérifiez les refus partiels avant de réessayer.
+
+## اردو
+
+تنصیب کے لیے `python -m pip install .` چلائیں۔ پہلے ماحول کے متغیرات مقرر کریں، پھر بیلنس اور بھیجنے والے کا نام دیکھیں۔ پیغام بھیجنے پر رقم کٹ سکتی ہے۔ دوبارہ کوشش کرنے سے پہلے `job_id` اور مسترد شدہ نمبروں کا جائزہ لیں۔
+
+## Offline tests
+
+```sh
+python -m pip install -e . pytest
+python -m pytest -q
 ```
 
-### Utilisation
-```python
-from sms4jawaly_py import SMS4JawalyClient
-
-# Initialiser le client
-client = SMS4JawalyClient(
-    api_key='your_api_key',
-    api_secret='your_api_secret'
-)
-
-# Envoi à plusieurs numéros (traitement parallèle automatique)
-numbers = ['966500000000', '966500000001']
-result = client.send_sms(
-    message='Message test de 4jawaly!',
-    numbers=numbers,
-    sender='YOUR_SENDER_NAME'
-)
-
-# Vérifier les résultats
-print(f'Succès: {result["total_success"]} messages')
-print(f'Échec: {result["total_failed"]} messages')
-```
-
-## 🇵🇰 اردو
-
-4jawaly SMS گیٹ وے کے ذریعے SMS پیغامات بھیجنے کے لیے پائتھن لائبریری، متوازی بھیجنے اور بیچ پروسیسنگ کی سہولت کے ساتھ۔
-
-### خصوصیات
-- خودکار بیچ پروسیسنگ کے ساتھ متوازی SMS بھیجنا
-- بڑی تعداد میں وصول کنندگان کی سہولت (خودکار طور پر حصوں میں تقسیم)
-- جامع غلطی کی نشاندہی اور رپورٹنگ
-- بیلنس چیکنگ اور بھیجنے والے ناموں کا انتظام
-
-### انسٹالیشن
-```bash
-pip install sms4jawaly-py
-```
-
-### استعمال
-```python
-from sms4jawaly_py import SMS4JawalyClient
-
-# کلائنٹ کو شروع کریں
-client = SMS4JawalyClient(
-    api_key='your_api_key',
-    api_secret='your_api_secret'
-)
-
-# متعدد نمبروں پر بھیجیں (خودکار متوازی پروسیسنگ)
-numbers = ['966500000000', '966500000001']
-result = client.send_sms(
-    message='4jawaly سے ٹیسٹ پیغام!',
-    numbers=numbers,
-    sender='YOUR_SENDER_NAME'
-)
-
-# نتائج چیک کریں
-print(f'کامیاب: {result["total_success"]} پیغامات')
-print(f'ناکام: {result["total_failed"]} پیغامات')
-
-## PyPI Project Page
-
-You can view the project on PyPI [here](https://pypi.org/project/sms4jawaly-py/).
+The tests mock HTTP calls and need no API keys. The installed package lives in [src/sms4jawaly_py](src/sms4jawaly_py/). The [legacy client](4jawaly_sms/) is retained as source only. The [original CI template](ci/tests.yml.disabled) is inactive because it included automatic publication to PyPI.

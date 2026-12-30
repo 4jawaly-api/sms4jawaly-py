@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field
 
 class ErrorNumber(BaseModel):
     """نموذج لرقم به خطأ"""
@@ -16,7 +16,7 @@ class MessageRequest(BaseModel):
 class MessageResponse(BaseModel):
     """نموذج للرد على الرسالة"""
     inserted_numbers: int
-    message: Dict[str, Any]
+    message: Dict[str, Any] = Field(default_factory=dict)
     error_numbers: Optional[List[ErrorNumber]] = None
     no_package: Optional[List[str]] = None
     has_more_iso_code: Optional[List[str]] = None
@@ -35,12 +35,6 @@ class SMSResponse(BaseModel):
     total_success: int = 0
     total_failed: int = 0
 
-    @validator('success')
-    def validate_success(cls, v, values):
-        """التحقق من نجاح الإرسال بناءً على وجود معرف المهمة"""
-        if 'job_id' in values and values['job_id']:
-            return True
-        return False
 
 class Package(BaseModel):
     """نموذج لباقة الرسائل"""

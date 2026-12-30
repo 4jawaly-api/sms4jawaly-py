@@ -1,42 +1,42 @@
-import pytest
 from unittest.mock import patch
-from _4jawaly_sms import SMSGateway, SMSGatewayException
+
+import pytest
+
+from sms4jawaly_py import SMS4JawalyClient, SMSGatewayError
+
 
 @pytest.fixture
-def client():
-    return SMSGateway('test_key', 'test_secret', 'TEST')
+def request_mock():
+    with patch("sms4jawaly_py.sms_gateway.requests.request") as request:
+        request.return_value.status_code = 200
+        yield request
 
-def test_send_single_number(client):
-    with patch('requests.Session.post') as mock_post:
-        mock_post.return_value.json.return_value = {'success': True}
-        mock_post.return_value.raise_for_status.return_value = None
-        
-        response = client.send('966500000000', 'Test message')
-        assert response['success'] is True
-        
-        mock_post.assert_called_once()
-        args = mock_post.call_args
-        assert args[1]['json']['numbers'] == ['966500000000']
 
-def test_send_multiple_numbers(client):
-    with patch('requests.Session.post') as mock_post:
-        mock_post.return_value.json.return_value = {'success': True}
-        mock_post.return_value.raise_for_status.return_value = None
-        
-        numbers = ['966500000000', '966500000001']
-        response = client.send(numbers, 'Test message')
-        assert response['success'] is True
-        
-        mock_post.assert_called_once()
-        args = mock_post.call_args
-        assert args[1]['json']['numbers'] == numbers
+def test_balance(request_mock):
+    request_mock.return_value.json.return_value = {
+        "code": 200, "message": "OK", "total_balance": 0, "packages": []
+    }
+    client = SMS4JawalyClient("id", "secret")
+    assert client.get_balance().total_balance == 0
+    args = request_mock.call_args[1]
+    assert args["method"] == "GET"
+    assert args["url"].endswith("/account/area/me/packages")
+    assert args["params"]["is_active"] == 1
+    assert args["timeout"] == 30
 
-def test_get_balance(client):
-    with patch('requests.Session.get') as mock_get:
-        mock_get.return_value.json.return_value = {'balance': 100}
-        mock_get.return_value.raise_for_status.return_value = None
-        
-        response = client.get_balance()
-        assert response['balance'] == 100
-        
-        mock_get.assert_called_once()
+
+def test_senders(request_mock):
+    request_mock.return_value.json.return_value = {
+        "code": 200, "message": "OK",
+        "items": [{"id": 1, "sender_name": "Shop", "status": 1}],
+    }
+    client = SMS4JawalyClient("id", "secret")
+    assert client.get_sender_names().items[0].sender_name == "Shop"
+    assert request_mock.call_args[1]["url"].endswith("/account/area/senders")
+
+
+def test_http_failure(request_mock):
+    request_mock.return_value.status_code = 401
+    with pytest.raises(SMSGatewayError, match="401"):
+        SMS4JawalyClient("id", "secret").get_balance()
+    request_mock.assert_called_once()

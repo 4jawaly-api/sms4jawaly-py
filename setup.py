@@ -11,9 +11,9 @@ setup(
     description="Python SDK for sending SMS messages through the 4jawaly SMS Gateway",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/4jawalycom/4jawaly.com_bulk_sms",
+    url="https://github.com/4jawaly-api/sms4jawaly-py",
     project_urls={
-        "Bug Tracker": "https://github.com/4jawalycom/4jawaly.com_bulk_sms/issues",
+        "Bug Tracker": "https://github.com/4jawaly-api/sms4jawaly-py/issues",
         "Documentation": "https://docs.4jawaly.com",
     },
     classifiers=[
@@ -35,7 +35,8 @@ setup(
     python_requires=">=3.6",
     install_requires=[
         "requests>=2.25.0",
-        "pydantic>=1.8.0",
+        "pydantic>=1.8.0,<3",
+        "python-dotenv>=0.19",
     ],
     extras_require={
         "dev": [

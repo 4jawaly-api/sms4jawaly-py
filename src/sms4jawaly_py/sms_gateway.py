@@ -82,32 +82,29 @@ class SMS4JawalyClient:
         """
         url = self.base_url + endpoint.lstrip("/")
         
-        logger.info(f"Sending request to {url}")
-        logger.debug(f"Headers: {self.headers}")
-        if data:
-            logger.debug(f"Data: {data}")
-        if params:
-            logger.debug(f"Params: {params}")
-            
+        logger.debug("4Jawaly request %s %s", method, endpoint)
         try:
             response = requests.request(
                 method=method,
                 url=url,
                 headers=self.headers,
                 json=data,
-                params=params
+                params=params,
+                timeout=30,
+                allow_redirects=False,
             )
             
-            logger.debug(f"Response status: {response.status_code}")
-            logger.debug(f"Response headers: {response.headers}")
-            logger.debug(f"Response text: {response.text}")
-            
-            if response.status_code >= 400:
+            if not 200 <= response.status_code < 300:
                 raise SMSGatewayError(
                     f"API request failed with status: {response.status_code}"
                 )
                 
-            return response.json()
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise SMSGatewayError("Expected a JSON object")
+            if str(payload.get("code", 200)) != "200" or payload.get("success") is False:
+                raise SMSGatewayError(payload.get("message") or "Request rejected")
+            return payload
             
         except requests.exceptions.RequestException as e:
             raise SMSGatewayError(f"Failed to make request: {e}")
@@ -126,6 +123,12 @@ class SMS4JawalyClient:
         Raises:
             SMSGatewayError: عند فشل الإرسال
         """
+        if not isinstance(numbers, list) or not numbers or not all(
+            isinstance(n, str) and n.strip() for n in numbers
+        ):
+            raise SMSGatewayError("Provide a non-empty list of phone number strings")
+        if not isinstance(message, str) or not message.strip():
+            raise SMSGatewayError("Message is required")
         sender = sender or self.sender
         if not sender:
             raise SMSGatewayError("يجب توفير اسم المرسل إما كمعامل أو كمتغير بيئي")
@@ -143,13 +146,24 @@ class SMS4JawalyClient:
             response = self._make_request(
                 method="POST",
                 endpoint="account/area/sms/send",
-                data=request.dict()
+                data=request.model_dump() if hasattr(request, "model_dump") else request.dict()
             )
             
-            return SMSResponse.parse_obj(response)
+            items = response.get("messages")
+            if not isinstance(items, list) or not items or not isinstance(items[0], dict):
+                raise SMSGatewayError("Incomplete SMS response")
+            if items[0].get("err_text"):
+                raise SMSGatewayError(str(items[0]["err_text"]))
+            if not response.get("job_id"):
+                raise SMSGatewayError("Missing job ID. Check account history before retrying.")
+            response["job_id"] = str(response["job_id"])
+            response["total_success"] = sum(int(item.get("inserted_numbers", 0)) for item in items if isinstance(item, dict))
+            response["total_failed"] = max(0, len(numbers) - response["total_success"])
+            response["success"] = response["total_failed"] == 0
+            return SMSResponse(**response)
             
-        except Exception as e:
-            raise SMSGatewayError(f"Failed to parse response: {e}")
+        except (TypeError, ValueError) as exc:
+            raise SMSGatewayError("Invalid response format") from exc
             
     def send_single_sms(self, number: str, message: str) -> SMSResponse:
         """إرسال رسالة SMS لرقم واحد
@@ -188,10 +202,10 @@ class SMS4JawalyClient:
                 params=params
             )
             
-            return BalanceResponse.parse_obj(response)
+            return BalanceResponse(**response)
             
-        except Exception as e:
-            raise SMSGatewayError(f"Failed to parse response: {e}")
+        except (TypeError, ValueError) as exc:
+            raise SMSGatewayError("Invalid response format") from exc
             
     def get_sender_names(self) -> SenderNamesResponse:
         """جلب أسماء المرسلين
@@ -220,7 +234,7 @@ class SMS4JawalyClient:
                 params=params
             )
             
-            return SenderNamesResponse.parse_obj(response)
+            return SenderNamesResponse(**response)
             
-        except Exception as e:
-            raise SMSGatewayError(f"Failed to parse response: {e}")
+        except (TypeError, ValueError) as exc:
+            raise SMSGatewayError("Invalid response format") from exc
